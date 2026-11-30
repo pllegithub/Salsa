@@ -9,5 +9,10 @@
   },
   "enabledPlugins": {
     "dagster@dagster": true
+  },
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
   }
 }
