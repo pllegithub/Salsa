@@ -2,7 +2,7 @@
 
 Significant project decisions, newest first. Each entry says what was decided, why, and what was
 considered instead. Customer-specific findings behind these decisions are in
-[docs/customers/](customers/); the resulting model is in [schema/README.md](../schema/README.md).
+[docs/customers/](customers/); the resulting model is in [schema.md](schema.md).
 
 ## 2026-11-28 · Secrets are injected at deploy time; no NAT gateway
 

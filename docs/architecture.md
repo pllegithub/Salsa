@@ -2,7 +2,7 @@
 
 Two views of the planned system: how data flows from the customers' files to the serving database,
 and which services run where. The data model behind them is in
-[schema/README.md](../schema/README.md).
+[schema.md](schema.md).
 
 Status: **planned**. Only the one-time dataset download exists so far.
 
