@@ -24,6 +24,11 @@ raw files → staging (one per customer) → canonical (dims + fact) → marts �
 
 Diagrams of the data flow and service architecture are in [docs/architecture.md](architecture.md).
 
+The Postgres DDL for every table below is
+[`src/salsa/models/schema.sql`](../src/salsa/models/schema.sql), and the matching Pydantic models
+are in [`src/salsa/models/`](../src/salsa/models/). A test checks that the two have the same
+columns.
+
 ## Conventions
 
 - **Keys:** every table's key starts with `customer_id`. Store and product ids are `text`, because
@@ -147,7 +152,11 @@ included.
 
 Written by the pipeline with the write role; read through `service/` with the read-only role.
 Every table also carries `customer_id`, `store_id` and `product_id` (or `customer_id` alone where
-noted) as the leading key columns.
+noted) as the leading key columns: `text`, not null, part of the primary key, and referencing
+`curated_series` (or `dim_customer`).
+
+Postgres also holds the canonical tables above, with `fact_sales_daily` limited to the curated
+series: the page's chart reads it.
 
 ### `forecast_daily`
 
@@ -216,6 +225,17 @@ The only input the LLM sees. Built deterministically from the tables above.
 | `model` | text | no | Model id that wrote it; `template` for fallbacks |
 | `is_fallback` | boolean | no | True when the LLM output failed a check and a template was stored instead |
 | `created_at` | timestamptz | no | |
+
+The `summary` JSON object:
+
+| Field | Type | Description |
+|---|---|---|
+| `headline` | string | 15 words or fewer |
+| `drivers` | array of 2–3 objects | Each has `text` (string) and `fact_refs` (at least one key into the fact sheet's `facts`) |
+| `action` | string | `increase`, `hold` or `decrease`, as in `order_recommendation` |
+| `quantity` | number | `order_qty` from `order_recommendation`, in `unit_label` |
+| `caveats` | array of strings | Data-quality and context warnings; may be empty |
+| `confidence` | string | `low`, `medium` or `high` |
 
 ### `backtest_metrics`
 
