@@ -29,7 +29,7 @@ Dependency groups need pip 25.1 or later. Each adds pinned tools for one job:
 | Group | Adds | For |
 |---|---|---|
 | `dev` | ruff | Formatting and linting |
-| `data` | kaggle, six | Downloading the datasets |
-| `notebook` | duckdb, pandas, jinja2, ipykernel | Profiling notebooks |
+| `data` | kaggle, six | Downloading M5 from Kaggle |
+| `notebook` | duckdb, pandas, jinja2, ipykernel | Exploring raw data in a notebook |
 
 Install several at once with `pip install -e . --group dev --group notebook`.

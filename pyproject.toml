@@ -7,9 +7,9 @@ dependencies = []
 
 [dependency-groups]
 dev = ["ruff==0.17.6"]
-# Dataset download. kaggle imports six without declaring it.
+# Downloading M5 from Kaggle. kaggle imports six without declaring it.
 data = ["kaggle==2.2.5", "six==1.17.0"]
-# Profiling notebooks. pandas is for display only; jinja2 renders its styled tables.
+# Exploring raw data in a notebook. pandas is for display only; jinja2 renders its styled tables.
 notebook = ["duckdb==2.0.1", "ipykernel==7.4.0", "jinja2==3.1.6", "pandas==3.1.1"]
 
 [build-system]
