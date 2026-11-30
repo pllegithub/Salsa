@@ -5,14 +5,21 @@ Prototyping an LLM recommendation system based on grocery store inventory
 
 | Folder | What it holds |
 |---|---|
-| [`schema/`](schema/) | The data contract: canonical and serving tables |
-| [`pipeline/`](pipeline/) | Dagster pipeline: staging, canonical model, forecasts, summaries, publish |
-| [`service/`](service/) | Shared read-only query layer used by the API and the MCP server |
-| [`api/`](api/) | Read API (FastAPI on Lambda) behind the web page |
-| [`mcp/`](mcp/) | Read-only MCP server for questions from your own AI assistant |
-| [`web/`](web/) | Static web page |
+| [`src/salsa/`](src/salsa/) | The Python package |
+| &nbsp;&nbsp;`pipeline/` | Dagster pipeline: staging, canonical model, forecasts, summaries, publish |
+| &nbsp;&nbsp;`models/` | Pydantic models for the canonical and serving tables |
+| &nbsp;&nbsp;`service/` | Shared read-only query layer used by the API and the MCP server |
+| &nbsp;&nbsp;`api/` | Read API (FastAPI on Lambda) behind the web page |
+| &nbsp;&nbsp;`mcp_server/` | Read-only MCP server for questions from your own AI assistant |
 | [`evals/`](evals/) | Evaluations of the LLM summaries |
+| [`web/`](web/) | Static web page |
 | [`infra/`](infra/) | Deployment: SAM template and IAM |
-| [`docs/`](docs/) | Architecture, customer notes and decisions |
+| [`docs/`](docs/) | Data contract ([schema.md](docs/schema.md)), architecture, customer notes and decisions |
 
 `data/` (datasets) and `local/` (working notes) are kept out of git.
+
+## Development
+
+```sh
+pip install -e .
+```

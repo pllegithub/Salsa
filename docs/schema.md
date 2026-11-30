@@ -22,7 +22,7 @@ raw files → staging (one per customer) → canonical (dims + fact) → marts �
 - **Canonical** and everything after it is one shared code path for all customers.
 - **Serving** tables hold only the curated subset (see `curated_series`).
 
-Diagrams of the data flow and service architecture are in [docs/architecture.md](../docs/architecture.md).
+Diagrams of the data flow and service architecture are in [docs/architecture.md](architecture.md).
 
 ## Conventions
 
@@ -111,10 +111,10 @@ One row per customer, store, product and listed day.
 Which rows exist, how values are cleaned, and what the data can't tell us are documented per
 customer, with the observations behind each rule:
 
-- [Fresh Mart](../docs/customers/freshmart.md)
-- [Big Box](../docs/customers/bigbox.md)
+- [Fresh Mart](customers/freshmart.md)
+- [Big Box](customers/bigbox.md)
 
-Decisions and their reasons are logged in [docs/decisions.md](../docs/decisions.md).
+Decisions and their reasons are logged in [docs/decisions.md](decisions.md).
 
 ### `curated_series`
 

@@ -6,6 +6,9 @@
 
 # Python
 .venv/
+__pycache__/
+*.egg-info/
+dist/
 
 # Raw and derived datasets (M5 is Kaggle competition data: never commit it)
 /data/
