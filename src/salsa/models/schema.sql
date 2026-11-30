@@ -1,5 +1,6 @@
 -- Postgres 15+ DDL for the canonical and serving tables in docs/schema.md.
--- Safe to run repeatedly: each table is created only if it doesn't exist yet.
+-- Creates only missing tables: an existing table is left as is, so a changed table must be
+-- dropped and recreated (or migrated).
 
 -- Canonical tables
 
@@ -121,13 +122,13 @@ CREATE TABLE IF NOT EXISTS summary (
 );
 
 CREATE TABLE IF NOT EXISTS backtest_metrics (
-    customer_id  text         NOT NULL REFERENCES dim_customer (customer_id),
-    method       text         NOT NULL,
-    as_of_date   date         NOT NULL,
-    scope        text         NOT NULL CHECK (scope IN ('all_days', 'uncensored_days')),
-    horizon_days smallint     NOT NULL,
-    wape         numeric(6,4) NOT NULL,
-    bias         numeric(6,4) NOT NULL,
-    days_scored  integer      NOT NULL,
+    customer_id  text          NOT NULL REFERENCES dim_customer (customer_id),
+    method       text          NOT NULL,
+    as_of_date   date          NOT NULL,
+    scope        text          NOT NULL CHECK (scope IN ('all_days', 'uncensored_days')),
+    horizon_days smallint      NOT NULL,
+    wape         numeric(10,4) NOT NULL,
+    bias         numeric(10,4) NOT NULL,
+    days_scored  integer       NOT NULL,
     PRIMARY KEY (customer_id, method, as_of_date, scope)
 );

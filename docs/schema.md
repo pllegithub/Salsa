@@ -196,7 +196,7 @@ Not keyed by window: the window changes what the page shows, not the order.
 | `horizon_days` | smallint | no | Days the order covers (7) |
 | `forecast_total` | numeric(12,2) | no | Sum of `forecast_daily` over the horizon |
 | `safety_buffer` | numeric(12,2) | no | `service_level_z × std dev of daily units × √horizon_days` |
-| `order_qty` | numeric(12,2) | no | `forecast_total + safety_buffer` |
+| `order_qty` | numeric(12,2) | no | `forecast_total + safety_buffer`, summed after both are rounded to 2 decimals |
 | `last_7d_units` | numeric(12,2) | no | Units sold in the 7 days up to `as_of_date` |
 | `action` | text | no | `increase` if `order_qty` is more than 10% above `last_7d_units`, `decrease` if more than 10% below, otherwise `hold`. The ±10% is a default pending investigation |
 
@@ -248,8 +248,8 @@ Keyed by `customer_id` only, not store or product.
 | `as_of_date` | date | no | **PK.** Last day of history used |
 | `scope` | text | no | **PK.** `all_days` or `uncensored_days`: actual days the forecast wouldn't treat as censored, so neither `stockout_hours >= 8` nor `is_unexplained_zero` true. A null in either column counts as not censored, so each customer is filtered on the column it has |
 | `horizon_days` | smallint | no | Days forecast and scored |
-| `wape` | numeric(6,4) | no | Total absolute error ÷ total actual units |
-| `bias` | numeric(6,4) | no | Total (forecast − actual) ÷ total actual. Negative = under-forecast |
+| `wape` | numeric(10,4) | no | Total absolute error ÷ total actual units |
+| `bias` | numeric(10,4) | no | Total (forecast − actual) ÷ total actual. Negative = under-forecast |
 | `days_scored` | integer | no | Store-product-days in the score |
 
 ---
@@ -267,8 +267,8 @@ Enforced as Dagster asset checks on every partition:
 | `fact_sales_daily` | `is_unexplained_zero` is null exactly when `has_stockout_data` is true, and true only where `units = 0` |
 | `fact_sales_daily` | At least one row per customer-date partition |
 | `curated_series` | No product with `is_giveaway` = true |
-| `order_recommendation` | `order_qty = forecast_total + safety_buffer`, and `safety_buffer >= 0` |
-| `summary` | Quantity and action match `order_recommendation`; every number appears in the fact sheet |
+| `order_recommendation` | `order_qty = forecast_total + safety_buffer`, and `safety_buffer >= 0`. The pipeline rounds `forecast_total` and `safety_buffer` to 2 decimals first and stores their sum as `order_qty`, so the check holds exactly |
+| `summary` | Quantity equals the stored `order_qty` and action matches `order_recommendation`; every number appears in the fact sheet |
 
 ## Data handling
 

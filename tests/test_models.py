@@ -30,7 +30,9 @@ MODEL_BY_TABLE: dict[str, type[BaseModel]] = {
 }
 
 TABLE_PATTERN = re.compile(r"CREATE TABLE IF NOT EXISTS (\w+) \((.*?)\n\);", re.DOTALL)
-CONSTRAINT_KEYWORDS = frozenset({"PRIMARY", "FOREIGN", "REFERENCES", "CHECK", "UNIQUE"})
+CONSTRAINT_KEYWORDS = frozenset(
+    {"PRIMARY", "FOREIGN", "REFERENCES", "CHECK", "UNIQUE", "CONSTRAINT"}
+)
 
 
 def _ddl_columns() -> dict[str, list[str]]:
@@ -38,7 +40,11 @@ def _ddl_columns() -> dict[str, list[str]]:
     columns_by_table = {}
     for table, body in TABLE_PATTERN.findall(ddl):
         first_words = [line.split()[0] for line in body.splitlines() if line.strip()]
-        columns_by_table[table] = [word for word in first_words if word not in CONSTRAINT_KEYWORDS]
+        columns_by_table[table] = [
+            word
+            for word in first_words
+            if word not in CONSTRAINT_KEYWORDS and not word.startswith("--")
+        ]
     return columns_by_table
 
 
