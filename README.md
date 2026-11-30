@@ -24,4 +24,12 @@ Prototyping an LLM recommendation system based on grocery store inventory
 pip install -e . --group dev
 ```
 
-`--group dev` adds the dev tools (ruff) and needs pip 25.1 or later.
+Dependency groups need pip 25.1 or later. Each adds pinned tools for one job:
+
+| Group | Adds | For |
+|---|---|---|
+| `dev` | ruff | Formatting and linting |
+| `data` | kaggle, six | Downloading the datasets |
+| `notebook` | duckdb, pandas, jinja2, ipykernel | Profiling notebooks |
+
+Install several at once with `pip install -e . --group dev --group notebook`.
