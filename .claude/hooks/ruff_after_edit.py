@@ -5,6 +5,7 @@ so Claude sees them and fixes them. Does nothing for non-Python files.
 """
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -27,7 +28,7 @@ def main() -> int:
     if not file_path or Path(file_path).suffix != ".py":
         return 0
 
-    project_dir = Path(payload.get("cwd", "."))
+    project_dir = Path(os.environ["CLAUDE_PROJECT_DIR"])
     ruff = find_ruff(project_dir)
     if ruff is None:
         print("ruff not installed; skipped format and lint.", file=sys.stderr)
