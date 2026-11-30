@@ -97,10 +97,16 @@ day over the last 90 days, between 48 (CA_4) and 185 (WI_2) per store.
    `state_id`.
 7. **Dates.** `date` = the calendar date, unchanged.
 8. **Events.** `event_name` = `event_name_1`, plus `event_name_2` when present.
-9. **Promotions.** `is_promo` is true during a temporary price cut: the price is at least 10% below
-   the previous week's and returns to within 2% of it within 4 weeks.
-   - This can only be known in hindsight. For cuts in the latest 4 weeks the answer isn't known
-     yet, so `is_promo` is null. The fact sheet then says "price cut, may be temporary".
+9. **Promotions.** A week priced at least 10% below the previous week's opens a possible
+   promotion. It ends in the week the price returns to within 2% of the pre-cut price.
+   - If that happens within 4 weeks, it was a promotion: `is_promo` is true on every day from the
+     cut to the return, not just the first week.
+   - If it doesn't, it was a permanent markdown: `is_promo` is false.
+   - This can only be known in hindsight. While a cut is open and its 4 weeks haven't passed in the
+     price data received so far, `is_promo` is null. The fact sheet then says "price cut, may be
+     temporary", and the forecast treats the days as promo days.
+   - Because later prices change earlier days' flags, each new price week means re-running the
+     4 weeks before it (see [architecture](../architecture.md)).
 10. **Unexplained zeros.** `is_unexplained_zero` is true when units are 0 and the item averaged at
     least 4.6 units over its previous 28 listed days. At that rate a zero day would happen by
     chance less than 1% of the time (Poisson).
@@ -112,7 +118,8 @@ day over the last 90 days, between 48 (CA_4) and 185 (WI_2) per store.
 ## How it feeds the forecast and summaries
 
 - **Forecast history skips unexplained-zero days and promo days** (`skip_promo_days` = true; promos
-  are rare enough that skipping costs little history).
+  are rare enough that skipping costs little history). Days in a recent cut that isn't resolved
+  yet (`is_promo` null) are skipped too.
 - **The safety buffer is larger** (`service_level_z` = 1.65): shelf-stable FOODS keep, so an empty
   shelf costs more than extra stock.
 - **Served subset:** one store per state (`CA_3`, `TX_2`, `WI_2`) with the same 20 FOODS items in

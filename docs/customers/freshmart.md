@@ -77,26 +77,30 @@ demand is what empties the shelf by evening.
 | 10–20% | 18.7% | 0.94 |
 | 20–40% | 14.1% | 1.20 |
 | 40% or more | 2.1% | 1.68 |
-| Exactly 100% (`discount = 0.0`) | 0.4% | 15.13 |
+| Exactly 100% (`discount_rate` = 1.0) | 0.4% | 15.13 |
 
 - The average series has a 5%+ discount on 44% of its days, and 12% of series have one on 90% of
   their days.
 - `activity_flag` disagrees with "discounted" on about 760k rows. Rows with the flag set but no
   discount sell less than rows with neither (0.58 vs 0.85), so its meaning is unclear.
-- **The 17,339 rows with `discount = 0.0` are almost all two products: 267 and 589.** Both sit in
+- **The 17,339 rows that are 100% off (`discount_rate` = 1.0) are almost all two products: 267
+  and 589.** Both sit in
   the same third-level category (184) and sell about 15 times a normal item. Almost none have
   `activity_flag` set (0.9%).
-  - Product 267 has `discount = 0.0` on 97% of its rows (12,339) and product 589 on 99.9% (4,846).
+  - Product 267 is 100% off on 97% of its rows (12,339) and product 589 on 99.9% (4,846).
   - On their rare other days, both sell nothing.
-  - They're stocked across 241 stores on every date, in runs of up to 17 straight days.
+  - They're listed in 181 stores on every date: 131 stores carry 267 and the other 50 carry 589.
+    No store carries both.
   - In other words, these items are always 100% off: they look like **free items handed out with
     orders**, not products customers choose to buy. Their stockouts look like a daily giveaway
     allocation running out.
-  - The remaining 154 zero-discount rows are scattered across six other products and look like
+  - The other 154 rows at 100% off are scattered across six other products and look like
     data noise.
 
-**`holiday_flag` means "non-working day".** It is set on 33 of 97 days: every weekend, plus 6
-weekdays during Qingming (Apr 4–5), Labor Day (May 1–3) and Dragon Boat Festival (Jun 10). Those
+**`holiday_flag` means "non-working day".** It is set on 33 of 97 days: 27 of the 28 weekend
+days, plus 6 weekdays during Qingming (Apr 4–5), Labor Day (May 1–3) and Dragon Boat Festival
+(Jun 10). The one weekend day not flagged is Sunday 2024-04-07, a make-up working day for
+Qingming. The other make-up working days (Apr 28, May 11) are still flagged. Those
 holiday weekdays sell like normal weekdays (0.98 vs 0.93), not like weekends (1.21).
 
 **Closures can't be seen directly.** 69 store-days have every product either unsold or out of stock
@@ -112,11 +116,11 @@ there are no chain-wide closures.
 4. **Stockouts.** `stockout_hours` = `stock_hour6_22_cnt`, as the source defines it. The hourly
    arrays are dropped after staging.
 5. **Discount.** `discount_rate` = `1 - discount`, the fraction off.
-6. **`discount = 0.0` rows.** Kept, with `discount_rate` = 1.0.
+6. **100%-off rows** (`discount_rate` = 1.0; the source's `discount = 0.0`). Kept.
    - Products that are 100% off on at least 90% of their days get `dim_product.is_giveaway` = true:
      today that's 267 and 589. They stay in the pipeline but are never served, evaluated or used as
      examples.
-   - The few scattered zero-discount rows on other products are flagged as a data-quality issue.
+   - The few scattered 100%-off rows on other products are flagged as a data-quality issue.
 7. **Promotions.** `is_promo` = `discount_rate >= 0.05`. Smaller discounts are too common and too
    small to count as promotions. `activity_flag` is not used, because its meaning is unclear.
 8. **Events.** `event_name` comes from a lookup of the public holidays in the window: Qingming

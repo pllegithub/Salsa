@@ -55,6 +55,10 @@ flowchart TB
 - **Staging** is the only customer-specific step; see [docs/customers/](customers/).
 - **Marts and summaries** cover only the curated subset.
 - **Publish** replaces whole partitions, so reruns are safe.
+- **Big Box re-runs recent partitions.** Its `is_promo` is settled up to 4 weeks after the fact: a
+  price cut is null until the price returns or 4 weeks pass. So each new Big Box price week also
+  re-runs the partitions of the 4 weeks before it, from staging through Publish, not just the new
+  day's. Fresh Mart's values never change after arrival, so it re-runs only new partitions.
 
 ## Service architecture
 

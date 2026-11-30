@@ -103,7 +103,7 @@ One row per customer, store, product and listed day.
 | `price` | numeric(10,2) | yes | Selling price that day | null | `sell_price` for the date's week |
 | `discount_rate` | numeric(4,3) | yes | Fraction off the regular price: `0.10` = 10% off, `0` = none | `1 - discount` | null |
 | `event_name` | text | yes | Holiday or event on `date`, null otherwise. Context for summaries; not used in the forecast | Name from a small lookup of the public holidays in its window | `event_name_1` (plus `event_name_2` when present) |
-| `is_promo` | boolean | yes | Item on a temporary promotion. Null when it can't be determined yet | `discount_rate >= 0.05` | Temporary price cut: price at least 10% below the previous week, back within 2% of it within 4 weeks |
+| `is_promo` | boolean | yes | Item on a temporary promotion. Null when it can't be determined yet | `discount_rate >= 0.05` | True for every day of a temporary price cut: from the week the price falls at least 10% below the previous week's, until the week it returns to within 2% of that pre-cut price, if that happens within 4 weeks. False if it doesn't (a permanent markdown). Null while a cut is open and its 4 weeks haven't passed |
 | `is_unexplained_zero` | boolean | yes | Zero sales on a day the item's recent rate makes a zero very unlikely: a probable empty shelf the customer didn't report. Set only for customers without stockout data | null | Derived: see the Big Box notes |
 
 ### Customer-specific rules
@@ -156,14 +156,16 @@ The forecast for each day is the same-weekday average, adjusted by half the rece
 ```
 base      = average units on the same weekday over the prior 4 weeks
 trend     = average units over the last 7 days ÷ average units over the last 28 days
-            (clipped to 0.5–2; 1 when there's no history)
+            (clipped to 0.5–2; 1 when there's no history or the 28-day average is 0)
 forecast  = base × (1 + 0.5 × (trend − 1))
 ```
 
 Every average skips these days:
 - days with `stockout_hours >= 8`;
 - days where `is_unexplained_zero` is true;
-- promo days, when `dim_customer.skip_promo_days` is true.
+- promo days, when `dim_customer.skip_promo_days` is true. A null `is_promo` (a recent price cut
+  whose outcome isn't known yet) counts as a promo day: a promotion left in would inflate the
+  average, while a markdown skipped by mistake only costs a few weeks of history.
 
 If no days remain, it falls back to all days. Last year's sales are not used: in backtests they
 made item-level forecasts worse.
@@ -209,7 +211,7 @@ The only input the LLM sees. Built deterministically from the tables above.
 | `as_of_date` | date | no | **PK** |
 | `window_days` | smallint | no | **PK** |
 | `summary` | jsonb | no | Headline (≤ 15 words), 2–3 drivers with `fact_refs`, action + quantity, caveats, confidence |
-| `cache_key` | text | no | Hash of `facts_hash` + `prompt_version`. Unchanged inputs are never regenerated |
+| `cache_key` | text | no | Hash of `facts_hash` + `prompt_version` + model id. Unchanged inputs are never regenerated; a new prompt or model regenerates everything |
 | `prompt_version` | text | no | e.g. `v2` |
 | `model` | text | no | Model id that wrote it; `template` for fallbacks |
 | `is_fallback` | boolean | no | True when the LLM output failed a check and a template was stored instead |
@@ -224,7 +226,7 @@ Keyed by `customer_id` only, not store or product.
 | `customer_id` | text | no | **PK** |
 | `method` | text | no | **PK.** Forecast method scored |
 | `as_of_date` | date | no | **PK.** Last day of history used |
-| `scope` | text | no | **PK.** `all_days` or `uncensored_days` (fewer than 8 stockout hours) |
+| `scope` | text | no | **PK.** `all_days` or `uncensored_days`: actual days the forecast wouldn't treat as censored, so neither `stockout_hours >= 8` nor `is_unexplained_zero` true. A null in either column counts as not censored, so each customer is filtered on the column it has |
 | `horizon_days` | smallint | no | Days forecast and scored |
 | `wape` | numeric(6,4) | no | Total absolute error ÷ total actual units |
 | `bias` | numeric(6,4) | no | Total (forecast − actual) ÷ total actual. Negative = under-forecast |

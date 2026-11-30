@@ -36,7 +36,7 @@ considered instead. Customer-specific findings behind these decisions are in
 
 - **Decision:** products that are 100% off on at least 90% of their days get `is_giveaway` = true
   (today: 267 and 589). They're kept in the pipeline but excluded from serving, evals and examples.
-- **Why:** they account for 17,185 of the 17,339 `discount = 0.0` rows. They're always free,
+- **Why:** they account for 17,185 of the 17,339 rows that are 100% off. They're always free,
   sell about 15 times a normal item, and sell nothing on their rare non-free days. They look like
   gifts handed out with orders, and demand forecasts and order recommendations don't apply to them.
 - **Considered:**
@@ -98,9 +98,11 @@ considered instead. Customer-specific findings behind these decisions are in
 
 - **Decision:**
   - Fresh Mart: `is_promo` = discount of at least 5%.
-  - Big Box: `is_promo` = a temporary price cut (at least 10% off the previous week, back within 4 weeks).
+  - Big Box: `is_promo` = every day of a temporary price cut, from a cut of at least 10% off the
+    previous week until the price is back within 2% of the pre-cut price, if that's within
+    4 weeks. Null while a recent cut is unresolved.
   - Forecast history skips promo days only when `dim_customer.skip_promo_days` is true: Big Box yes,
-    Fresh Mart no.
+    Fresh Mart no. Unresolved (null) days count as promo days.
 - **Why:**
   - Promo days inflate a same-weekday average after the promo ends.
   - Fresh Mart is on promotion 44% of the time, so skipping its promo days would leave too little
@@ -184,8 +186,10 @@ considered instead. Customer-specific findings behind these decisions are in
   - The order quantity is the forecast plus a safety buffer.
   - The LLM writes summaries from a precomputed fact sheet.
 - **Why:** testable, free, and explainable.
-  - Backtested on Fresh Mart: 39.6% WAPE. Skipping heavy-stockout days cuts under-forecast bias
-    from 14% to 10% on uncensored days.
+  - Backtested on Fresh Mart's eval week (all 50,000 series, one 7-day forecast): 39.6% WAPE.
+    Skipping heavy-stockout days cuts under-forecast bias from 14% to 10% on uncensored days.
+    The 2026-11-28 trend backtest used a different sample (5,000 series, 6 weekly starting
+    points), so its 34.5% baseline isn't comparable with this 39.6%.
   - LLMs do arithmetic unreliably, and the same input could give different numbers.
 - **Considered:** an LLM producing the order quantity directly.
 
