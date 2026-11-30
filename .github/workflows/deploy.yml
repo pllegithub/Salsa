@@ -108,13 +108,24 @@ jobs:
       - name: Deploy the stack
         working-directory: infra
         run: |
+          # A rotated password is a new secret version; passing its id makes the deploy pick it up.
+          version_id=$(aws secretsmanager describe-secret \
+            --secret-id "$DB_READER_PASSWORD_SECRET_ARN" --output json \
+            | jq -r '.VersionIdsToStages | to_entries[]
+                     | select(.value | index("AWSCURRENT")) | .key')
+          if [ -z "$version_id" ]; then
+            echo "::error::the password secret has no AWSCURRENT version"
+            exit 1
+          fi
+
           sam deploy --no-progressbar \
             --parameter-overrides \
               "VpcId=$VPC_ID" \
               "SubnetIds=$SUBNET_IDS" \
               "RdsSecurityGroupId=$RDS_SECURITY_GROUP_ID" \
               "DbHost=$DB_HOST" \
-              "DbReaderPasswordSecretArn=$DB_READER_PASSWORD_SECRET_ARN"
+              "DbReaderPasswordSecretArn=$DB_READER_PASSWORD_SECRET_ARN" \
+              "DbReaderPasswordVersionId=$version_id"
 
       - name: Read the stack outputs
         run: |
@@ -149,10 +160,15 @@ jobs:
             --retry-all-errors "$site/" | grep -q '<title>Salsa</title>' \
             || { echo "::error::$site/ did not serve the page"; exit 1; }
 
+          # On a connect failure or timeout curl exits non-zero and writes 000 as the status.
           status=$(curl --silent --show-error --output health.json --write-out '%{http_code}' \
-            --max-time 30 --retry 5 --retry-delay 10 --retry-all-errors "$site/api/health")
-          cat health.json; echo
-          if [ "$status" != 200 ]; then
+            --max-time 30 --retry 5 --retry-delay 10 --retry-all-errors "$site/api/health") \
+            || true
+          if [ -s health.json ]; then cat health.json; echo; fi
+          if [ "$status" = 000 ] || [ -z "$status" ]; then
+            echo "::error::/api/health did not answer"
+            exit 1
+          elif [ "$status" != 200 ]; then
             echo "::error::/api/health answered $status"
             exit 1
           fi

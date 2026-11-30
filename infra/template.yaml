@@ -27,6 +27,11 @@ Parameters:
     AllowedPattern: '^arn:[a-z-]+:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:.+$'
     Description: Secrets Manager secret whose plain-text value is the salsa_reader password
 
+  DbReaderPasswordVersionId:
+    Type: String
+    MinLength: 1
+    Description: Version id of that secret to deploy, normally its AWSCURRENT version
+
 Resources:
   # ===========================================================================
   # Network: the API reaches the database and nothing else
@@ -98,7 +103,8 @@ Resources:
                 Resource: '*'
 
   # The database password is resolved from Secrets Manager by CloudFormation at deploy time, so
-  # the function never calls Secrets Manager. A new password reaches it on the next deploy.
+  # the function never calls Secrets Manager. The reference names a secret version, so a new
+  # version id changes the function's configuration and the deploy re-resolves the password.
   ApiFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -111,7 +117,8 @@ Resources:
         - x86_64
       MemorySize: 512
       Timeout: 10
-      # Caps the connections the API can open on the shared RDS instance.
+      # Caps the connections the API can open on the shared RDS instance. Needs an account
+      # concurrency quota of at least 15 (infra/README.md, "Before the first deploy").
       ReservedConcurrentExecutions: 5
       Role: !GetAtt ApiFunctionRole.Arn
       LoggingConfig:
@@ -126,7 +133,7 @@ Resources:
           PGPORT: '5432'
           PGDATABASE: salsa
           PGUSER: salsa_reader
-          PGPASSWORD: !Sub '{{resolve:secretsmanager:${DbReaderPasswordSecretArn}}}'
+          PGPASSWORD: !Sub '{{resolve:secretsmanager:${DbReaderPasswordSecretArn}:SecretString:::${DbReaderPasswordVersionId}}}'
           PGSSLMODE: require
       # Only CloudFront can call the URL: it signs each request through the origin access
       # control below, and the two permissions name this distribution.

@@ -16,8 +16,9 @@ The Lambda's runtime dependencies are pinned in [`src/requirements.txt`](../src/
 ## Deploy
 
 [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) runs on every push to `main` and
-on demand. It builds with `sam build`, deploys the `salsa` stack, syncs `web/` to the site bucket,
-invalidates CloudFront, and checks that `https://<distribution>/api/health` returns the row.
+on demand. It looks up the password secret's current version, builds with `sam build`, deploys
+the `salsa` stack, syncs `web/` to the site bucket, invalidates CloudFront, and checks that
+`https://<distribution>/api/health` returns the row.
 
 It reads these repository settings:
 
@@ -35,26 +36,51 @@ It reads these repository settings:
 
 1. **Deploy role.** An IAM role that trusts the account's `token.actions.githubusercontent.com`
    OIDC provider, with `aud` = `sts.amazonaws.com` and
-   `sub` = `repo:<owner>/<repo>:ref:refs/heads/main`. It deploys the stack (CloudFormation, the
-   SAM artifact bucket, Lambda, IAM roles, EC2 security groups and an ingress rule on the RDS
-   security group, S3, CloudFront, CloudWatch Logs), reads the password secret
-   (`secretsmanager:GetSecretValue` on that ARN), syncs the site bucket and creates CloudFront
-   invalidations.
-2. **Database.** From a host inside the VPC, run [`db/bootstrap.sql`](db/bootstrap.sql) as the
+   `sub` = `repo:<owner>/<repo>:ref:refs/heads/main`. It needs:
+   - **`sam deploy`:** CloudFormation on the `salsa` stack and SAM's
+     `aws-sam-cli-managed-default` stack, the SAM artifact bucket, and create, update and delete
+     on every resource in the template: Lambda functions, permissions and function URLs, IAM
+     roles (including `iam:PassRole` on the API role), EC2 security groups and an ingress rule on
+     the RDS security group, the S3 site bucket and its policy, CloudFront distributions and
+     origin access controls, and CloudWatch Logs log groups.
+   - **The password secret, on its ARN:** `secretsmanager:DescribeSecret` (the workflow reads the
+     current version id) and `secretsmanager:GetSecretValue` (CloudFormation resolves the
+     password).
+   - **Stack outputs:** `cloudformation:DescribeStacks`.
+   - **The site bucket:** `s3:ListBucket` on the bucket, `s3:PutObject` and `s3:DeleteObject` on
+     its objects (`aws s3 sync --delete`).
+   - **The distribution:** `cloudfront:CreateInvalidation` and `cloudfront:GetInvalidation`
+     (waiting for the invalidation to finish).
+2. **Lambda concurrency.** The API reserves 5 concurrent executions, and Lambda keeps at least 10
+   unreserved, so the account's "Concurrent executions" quota in the region must be at least 15.
+   The default is 1,000, but new accounts can start at 10. Check it with
+   `aws lambda get-account-settings --query AccountLimit.ConcurrentExecutions`, and request an
+   increase in Service Quotas if it is lower.
+3. **Database.** From a host inside the VPC, run [`db/bootstrap.sql`](db/bootstrap.sql) as the
    master user, choosing the two passwords; the command is at the top of the file.
-3. **Password secret.** Store the `salsa_reader` password as a plain-text secret:
+4. **Password secret.** Store the `salsa_reader` password as a plain-text secret:
    `aws secretsmanager create-secret --name salsa/db-reader-password --secret-string '<password>'`.
-4. **GitHub settings.** Add the variable and secrets above.
+5. **GitHub settings.** Add the variable and secrets above.
 
 ### By hand
 
 With credentials for the account, from `infra/`:
 
 ```sh
+aws secretsmanager list-secret-version-ids --secret-id <secret-arn> \
+  --query "Versions[?contains(VersionStages, 'AWSCURRENT')].VersionId" --output text
 sam build
 sam deploy --region <region> --parameter-overrides VpcId=<vpc-id> SubnetIds=<subnet-id>,<subnet-id> \
-  RdsSecurityGroupId=<sg-id> DbHost=<rds-endpoint> DbReaderPasswordSecretArn=<secret-arn>
+  RdsSecurityGroupId=<sg-id> DbHost=<rds-endpoint> DbReaderPasswordSecretArn=<secret-arn> \
+  DbReaderPasswordVersionId=<version-id>
 ```
 
-CloudFormation resolves the password from Secrets Manager while deploying, so a changed password
-reaches the Lambda on the next deploy.
+The first command prints the secret's current version id.
+
+### Changing the password
+
+CloudFormation resolves the password from the secret version named by `DbReaderPasswordVersionId`
+while deploying. To change it, set the new password on the `salsa_reader` role, store it with
+`aws secretsmanager put-secret-value --secret-id <secret-arn> --secret-string '<password>'`
+(which makes it the `AWSCURRENT` version), then deploy: the workflow passes the new version id, so
+the Lambda gets the new password. Until that deploy, `/api/health` fails to authenticate.

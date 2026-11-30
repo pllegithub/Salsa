@@ -52,7 +52,7 @@ summaries, and a read-only API and MCP server serve them. Start with
   `sam build && sam deploy --region <region> --parameter-overrides ...`, with the parameters in
   [infra/README.md](infra/README.md#deploy)
 
-Add each command here when the part that needs it lands (tests, Dagster, deploy).
+Add each command here when the part that needs it lands (tests, Dagster).
 
 ## Git and PRs
 
