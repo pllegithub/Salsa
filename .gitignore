@@ -1,0 +1,11 @@
+# Local notes and secrets
+/local/
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+
+# Raw and derived datasets (M5 is Kaggle competition data: never commit it)
+/data/
