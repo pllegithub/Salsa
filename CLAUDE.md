@@ -7,8 +7,11 @@ summaries, and a read-only API and MCP server serve them. Start with
 
 ## Where things live
 
-- **Data contract:** [schema/README.md](schema/README.md). It is the source of truth for every
-  table and column. Change it first, then the code.
+- **Data contract:** [docs/schema.md](docs/schema.md). It is the source of truth for every
+  table and column. Change it first, then the Pydantic models in `src/salsa/models/`, then the
+  code.
+- **Python package:** `src/salsa/`, with `pipeline/`, `models/`, `service/`, `api/` and
+  `mcp_server/`. The [README](README.md) lists every folder.
 - **Customer-specific rules:** [docs/customers/](docs/customers/) (Fresh Mart, Big Box).
 - **Decisions and their reasons:** [docs/decisions.md](docs/decisions.md). Add an entry when you
   settle an open question.
@@ -17,7 +20,8 @@ summaries, and a read-only API and MCP server serve them. Start with
 
 - **Customer-specific code lives only in staging.** From the canonical layer on there is one
   shared code path, configured by `dim_customer`. Never branch on a customer id downstream.
-- **Every read goes through `service/`.** The API and MCP server never query Postgres directly.
+- **Every read goes through `salsa.service`.** The API and MCP server never query Postgres
+  directly. Only the pipeline writes.
 - **DuckDB does the transformation.** Pandas is for notebook display only; it runs out of memory
   on the wide M5 file.
 - **Raw data stays in `data/`.** M5 is licensed for non-commercial, academic use: never commit it,
@@ -36,6 +40,8 @@ summaries, and a read-only API and MCP server serve them. Start with
   reports before moving on.
 
 ## Commands
+
+- Install the package in editable mode: `.venv/Scripts/python -m pip install -e .`
 
 Add each command here when the part that needs it lands (tests, Dagster, deploy).
 
