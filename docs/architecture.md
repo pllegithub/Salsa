@@ -4,7 +4,8 @@ Two views of the planned system: how data flows from the customers' files to the
 and which services run where. The data model behind them is in
 [schema.md](schema.md).
 
-Status: **planned**. Only the one-time dataset download exists so far.
+Status: **planned**. Only the one-time dataset download and the walking skeleton (the page,
+CloudFront, the API Lambda's `/api/health` and the deploy workflow) exist so far.
 
 ## Data flow
 

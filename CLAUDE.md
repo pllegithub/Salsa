@@ -44,8 +44,15 @@ summaries, and a read-only API and MCP server serve them. Start with
 - Install the package in editable mode, with dev tools (ruff):
   `.venv/Scripts/python -m pip install -e . --group dev`
 - Format and lint everything: `.venv/Scripts/python -m ruff format . && .venv/Scripts/python -m ruff check --fix .`
+- Install the API dependencies: `.venv/Scripts/python -m pip install -e ".[api]" --group dev`
+- Run the API locally against a Postgres you can reach (`PGPASSWORD` too, if it needs one):
+  `PGHOST=localhost PGDATABASE=salsa PGUSER=salsa_reader .venv/Scripts/python -m uvicorn salsa.api.app:app --reload`,
+  then open `http://localhost:8000/api/health`
+- Deploy: push to `main` (`.github/workflows/deploy.yml`). By hand, from `infra/`:
+  `sam build && sam deploy --region <region> --parameter-overrides ...`, with the parameters in
+  [infra/README.md](infra/README.md#deploy)
 
-Add each command here when the part that needs it lands (tests, Dagster, deploy).
+Add each command here when the part that needs it lands (tests, Dagster).
 
 ## Git and PRs
 
