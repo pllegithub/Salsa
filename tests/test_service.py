@@ -4,7 +4,6 @@ import re
 import pytest
 
 from salsa.models import (
-    Action,
     CustomerId,
     DimCustomer,
     DimProduct,
@@ -12,6 +11,7 @@ from salsa.models import (
     OrderRecommendation,
     Summary,
 )
+from salsa.service import _stub_data
 from salsa.service.queries import (
     NotFoundError,
     SalesSeries,
@@ -29,6 +29,10 @@ from salsa.service.queries import (
 def _first_series(customer: CustomerId) -> tuple[str, str]:
     store = list_stores(customer)[0].store_id
     return store, list_products(customer, store)[0].product_id
+
+
+def _unit_label(customer: CustomerId) -> str:
+    return next(c.unit_label for c in list_customers() if c.customer_id == customer)
 
 
 def test_list_customers_returns_every_customer() -> None:
@@ -58,6 +62,7 @@ def test_get_series_returns_actuals_and_forecast_within_the_range(customer: Cust
     series = get_series(customer, store=store, product=product, start=start, end=end)
 
     assert isinstance(series, SalesSeries)
+    assert series.unit_label == _unit_label(customer)
     assert [row.date for row in series.actuals] == [
         start + datetime.timedelta(days=day) for day in range(7)
     ]
@@ -92,6 +97,22 @@ def test_get_recommendation_and_summary_match(customer: CustomerId) -> None:
         assert summary.summary.quantity == recommendation.order_qty
 
 
+def test_get_summary_rejects_a_window_outside_the_allowed_ones() -> None:
+    store, product = _first_series(CustomerId.BIGBOX)
+    with pytest.raises(ValueError, match=re.escape("one of (7, 14, 28), got 30")):
+        get_summary(CustomerId.BIGBOX, store, product, 30)  # type: ignore[arg-type]
+
+
+def test_a_known_series_without_rows_raises_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
+    store, product = _first_series(CustomerId.FRESHMART)
+    monkeypatch.setattr(_stub_data, "SUMMARIES", ())
+    monkeypatch.setattr(_stub_data, "RECOMMENDATIONS", ())
+    with pytest.raises(NotFoundError, match="No 7-day summary"):
+        get_summary(CustomerId.FRESHMART, store, product, 7)
+    with pytest.raises(NotFoundError, match="No order recommendation"):
+        get_recommendation(CustomerId.FRESHMART, store, product)
+
+
 def test_unknown_store_names_the_function_to_call_first() -> None:
     message = "Unknown store 99 for freshmart. Call list_stores first."
     with pytest.raises(NotFoundError, match=re.escape(message)):
@@ -119,27 +140,22 @@ def test_unknown_product_names_the_function_to_call_first() -> None:
         )
 
 
-@pytest.mark.parametrize("customer", list(CustomerId))
-def test_store_overview_ranks_actions_first_by_relative_move(customer: CustomerId) -> None:
+@pytest.mark.parametrize(
+    ("customer", "expected_order"),
+    [
+        (CustomerId.FRESHMART, ["70", "117", "4"]),
+        (CustomerId.BIGBOX, ["FOODS_3_586", "FOODS_3_252", "FOODS_3_090"]),
+    ],
+)
+def test_store_overview_ranks_actions_first_by_relative_move(
+    customer: CustomerId, expected_order: list[str]
+) -> None:
     store = list_stores(customer)[0].store_id
     rows = get_store_overview(customer, store, limit=100)
 
     assert all(isinstance(row, StoreOverviewRow) for row in rows)
-    assert {row.product_id for row in rows} == {
-        p.product_id for p in list_products(customer, store)
-    }
-    holds = [row.action == Action.HOLD for row in rows]
-    assert holds == sorted(holds)
-
-    def relative_move(product: str) -> float:
-        rec = get_recommendation(customer, store, product)
-        return abs(rec.order_qty - rec.last_7d_units) / rec.last_7d_units
-
-    for is_hold in (False, True):
-        moves = [
-            relative_move(row.product_id) for row in rows if (row.action == Action.HOLD) == is_hold
-        ]
-        assert moves == sorted(moves, reverse=True)
+    assert all(row.unit_label == _unit_label(customer) for row in rows)
+    assert [row.product_id for row in rows] == expected_order
 
 
 def test_store_overview_limit_caps_the_rows() -> None:

@@ -32,6 +32,13 @@ HORIZON_DAYS = 7
 FORECAST_METHOD = "same_weekday_4wk_damped_trend"
 SUMMARY_CREATED_AT = datetime.datetime(2026, 11, 29, 6, 0, tzinfo=datetime.UTC)
 RELATIVE_UNITS_CAVEAT = "Units are relative, not item counts."
+SHORT_HISTORY_CAVEAT = f"Only {HISTORY_DAYS} days of history are available, not 28."
+DISCOUNT_CAVEAT = (
+    "The forecast keeps the discount days. If the discount ends, demand may fall back toward "
+    "the full-price week's 40.0 relative units."
+)
+ZERO_SALES_CAVEAT = "The zero-sales day is probably an empty shelf; the data can't confirm it."
+PRICE_CUT_CAVEAT = "The cut is 2 days old: it may be a promotion or a permanent markdown."
 
 
 def _freshmart_sales(
@@ -90,6 +97,7 @@ def _bigbox_sales(
 
 def _forecasts(
     customer_id: CustomerId,
+    *,
     store_id: str,
     product_id: str,
     as_of_date: datetime.date,
@@ -111,10 +119,10 @@ def _forecasts(
 
 def _recommendation(
     customer_id: CustomerId,
+    *,
     store_id: str,
     product_id: str,
     as_of_date: datetime.date,
-    *,
     forecast_total: float,
     safety_buffer: float,
     last_7d_units: float,
@@ -136,8 +144,8 @@ def _recommendation(
 
 def _summary(
     rec: OrderRecommendation,
-    window_days: WindowDays,
     *,
+    window_days: WindowDays,
     headline: str,
     drivers: list[tuple[str, list[str]]],
     caveats: list[str],
@@ -302,7 +310,7 @@ SALES = (
     ),
     *_bigbox_sales(
         "FOODS_3_090",
-        units=(98, 92, 95, 104, 121, 140, 132, 96, 90, 101, 99, 118, 138, 128),
+        units=(101, 95, 98, 104, 118, 135, 128, 99, 93, 100, 101, 116, 133, 124),
         prices=(1.68,) * 14,
         is_promo=(False,) * 14,
     ),
@@ -314,115 +322,115 @@ SALES = (
     ),
     *_bigbox_sales(
         "FOODS_3_252",
-        units=(40, 38, 41, 43, 49, 52, 50, 52, 50, 55, 57, 66, 75, 70),
-        prices=(1.58,) * 5 + (1.28,) * 9,
-        is_promo=(False,) * 5 + (None,) * 9,
+        units=(40, 38, 41, 43, 49, 52, 50, 41, 39, 42, 44, 50, 84, 80),
+        prices=(1.58,) * 12 + (1.28,) * 2,
+        is_promo=(False,) * 12 + (None,) * 2,
     ),
 )
 
 FORECASTS = (
     *_forecasts(
         CustomerId.FRESHMART,
-        FRESHMART_STORE,
-        "117",
-        FRESHMART_AS_OF,
-        (6.2, 6.5, 6.9, 8.3, 8.7, 6.4, 6.5),
+        store_id=FRESHMART_STORE,
+        product_id="117",
+        as_of_date=FRESHMART_AS_OF,
+        units=(4.99, 5.3, 5.66, 6.84, 7.15, 5.3, 5.3),
     ),
     *_forecasts(
         CustomerId.FRESHMART,
-        FRESHMART_STORE,
-        "70",
-        FRESHMART_AS_OF,
-        (4.7, 4.8, 4.9, 6.1, 6.2, 4.6, 4.6),
+        store_id=FRESHMART_STORE,
+        product_id="70",
+        as_of_date=FRESHMART_AS_OF,
+        units=(4.73, 4.73, 4.88, 6.13, 6.18, 4.53, 4.53),
     ),
     *_forecasts(
         CustomerId.FRESHMART,
-        FRESHMART_STORE,
-        "4",
-        FRESHMART_AS_OF,
-        (5.6, 5.4, 5.9, 7.1, 7.3, 5.5, 5.3),
+        store_id=FRESHMART_STORE,
+        product_id="4",
+        as_of_date=FRESHMART_AS_OF,
+        units=(7.03, 6.81, 7.46, 8.93, 9.2, 6.92, 6.7),
     ),
     *_forecasts(
         CustomerId.BIGBOX,
-        BIGBOX_STORE,
-        "FOODS_3_090",
-        BIGBOX_AS_OF,
-        (95, 90, 97, 100, 118, 136, 128),
+        store_id=BIGBOX_STORE,
+        product_id="FOODS_3_090",
+        as_of_date=BIGBOX_AS_OF,
+        units=(99.58, 93.6, 98.58, 102.07, 116.51, 133.44, 125.47),
     ),
     *_forecasts(
         CustomerId.BIGBOX,
-        BIGBOX_STORE,
-        "FOODS_3_586",
-        BIGBOX_AS_OF,
-        (58, 55, 60, 62, 70, 79, 75),
+        store_id=BIGBOX_STORE,
+        product_id="FOODS_3_586",
+        as_of_date=BIGBOX_AS_OF,
+        units=(57.61, 55.11, 59.62, 61.62, 69.63, 79.15, 75.15),
     ),
     *_forecasts(
         CustomerId.BIGBOX,
-        BIGBOX_STORE,
-        "FOODS_3_252",
-        BIGBOX_AS_OF,
-        (41, 38, 41, 44, 49, 56, 53),
+        store_id=BIGBOX_STORE,
+        product_id="FOODS_3_252",
+        as_of_date=BIGBOX_AS_OF,
+        units=(40.09, 38.11, 41.08, 43.06, 49.0, 51.48, 49.5),
     ),
 )
 
 _FRESHMART_117 = _recommendation(
     CustomerId.FRESHMART,
-    FRESHMART_STORE,
-    "117",
-    FRESHMART_AS_OF,
-    forecast_total=49.5,
+    store_id=FRESHMART_STORE,
+    product_id="117",
+    as_of_date=FRESHMART_AS_OF,
+    forecast_total=40.54,
     safety_buffer=2.29,
     last_7d_units=41.7,
-    action=Action.INCREASE,
+    action=Action.HOLD,
 )
 _FRESHMART_70 = _recommendation(
     CustomerId.FRESHMART,
-    FRESHMART_STORE,
-    "70",
-    FRESHMART_AS_OF,
-    forecast_total=35.9,
+    store_id=FRESHMART_STORE,
+    product_id="70",
+    as_of_date=FRESHMART_AS_OF,
+    forecast_total=35.71,
     safety_buffer=1.89,
     last_7d_units=35.6,
     action=Action.HOLD,
 )
 _FRESHMART_4 = _recommendation(
     CustomerId.FRESHMART,
-    FRESHMART_STORE,
-    "4",
-    FRESHMART_AS_OF,
-    forecast_total=42.1,
+    store_id=FRESHMART_STORE,
+    product_id="4",
+    as_of_date=FRESHMART_AS_OF,
+    forecast_total=53.05,
     safety_buffer=4.21,
     last_7d_units=57.4,
-    action=Action.DECREASE,
+    action=Action.HOLD,
 )
 _BIGBOX_090 = _recommendation(
     CustomerId.BIGBOX,
-    BIGBOX_STORE,
-    "FOODS_3_090",
-    BIGBOX_AS_OF,
-    forecast_total=764,
-    safety_buffer=78.41,
-    last_7d_units=770,
+    store_id=BIGBOX_STORE,
+    product_id="FOODS_3_090",
+    as_of_date=BIGBOX_AS_OF,
+    forecast_total=769.25,
+    safety_buffer=64.63,
+    last_7d_units=766,
     action=Action.HOLD,
 )
 _BIGBOX_586 = _recommendation(
     CustomerId.BIGBOX,
-    BIGBOX_STORE,
-    "FOODS_3_586",
-    BIGBOX_AS_OF,
-    forecast_total=459,
+    store_id=BIGBOX_STORE,
+    product_id="FOODS_3_586",
+    as_of_date=BIGBOX_AS_OF,
+    forecast_total=457.89,
     safety_buffer=38.24,
     last_7d_units=398,
     action=Action.INCREASE,
 )
 _BIGBOX_252 = _recommendation(
     CustomerId.BIGBOX,
-    BIGBOX_STORE,
-    "FOODS_3_252",
-    BIGBOX_AS_OF,
-    forecast_total=322,
-    safety_buffer=18.37,
-    last_7d_units=425,
+    store_id=BIGBOX_STORE,
+    product_id="FOODS_3_252",
+    as_of_date=BIGBOX_AS_OF,
+    forecast_total=312.32,
+    safety_buffer=21.26,
+    last_7d_units=380,
     action=Action.DECREASE,
 )
 
@@ -438,8 +446,8 @@ RECOMMENDATIONS = (
 SUMMARIES = (
     _summary(
         _FRESHMART_117,
-        7,
-        headline="Sales up 12% on last week; order more for the coming week.",
+        window_days=7,
+        headline="Sales up 12% on last week; hold the order near last week's level.",
         drivers=[
             (
                 "Sold 41.7 relative units in the last 7 days, up 12% on the week before.",
@@ -452,8 +460,8 @@ SUMMARIES = (
     ),
     _summary(
         _FRESHMART_117,
-        14,
-        headline="Two weeks of growth point to a larger order.",
+        window_days=14,
+        headline="Two weeks of mild growth; hold the order at 42.83 relative units.",
         drivers=[
             ("Sold 78.8 relative units in 14 days, rising week on week.", ["window_units"]),
             (
@@ -466,36 +474,36 @@ SUMMARIES = (
     ),
     _summary(
         _FRESHMART_117,
-        28,
-        headline="Sales trending up over the month; order 51.79 relative units.",
+        window_days=28,
+        headline="Mild growth over 14 days; hold the order at 42.83 relative units.",
         drivers=[
-            ("The last 7 days ran above the 28-day weekly average.", ["trend_ratio"]),
+            ("The last 7 days ran 6% above the 14-day daily average.", ["trend_ratio"]),
             (
-                "Forecast of 49.5 relative units plus a 2.29 safety buffer.",
+                "Forecast of 40.54 relative units plus a 2.29 relative unit safety buffer.",
                 ["forecast_total", "safety_buffer"],
             ),
         ],
-        caveats=[RELATIVE_UNITS_CAVEAT],
+        caveats=[RELATIVE_UNITS_CAVEAT, SHORT_HISTORY_CAVEAT],
         confidence=Confidence.MEDIUM,
     ),
     _summary(
         _FRESHMART_70,
-        7,
+        window_days=7,
         headline="Steady week; keep the order close to last week's sales.",
         drivers=[
             (
                 "Sold 35.6 relative units, about the same as the week before.",
                 ["window_units", "window_change_pct"],
             ),
-            ("Forecast of 35.9 relative units for the next 7 days.", ["forecast_total"]),
+            ("Forecast of 35.71 relative units for the next 7 days.", ["forecast_total"]),
         ],
         caveats=[RELATIVE_UNITS_CAVEAT],
         confidence=Confidence.HIGH,
     ),
     _summary(
         _FRESHMART_70,
-        14,
-        headline="Two flat weeks; hold the order at 37.79 relative units.",
+        window_days=14,
+        headline="Two flat weeks; hold the order at 37.6 relative units.",
         drivers=[
             ("Weekly sales moved less than 2% over 14 days.", ["window_change_pct"]),
             ("Stockouts stayed short, 3 hours at most.", ["stockout_share"]),
@@ -505,80 +513,71 @@ SUMMARIES = (
     ),
     _summary(
         _FRESHMART_70,
-        28,
-        headline="Stable demand all month; no change needed.",
+        window_days=28,
+        headline="Stable demand over 14 days; no change needed.",
         drivers=[
             ("Daily sales stayed between 4.4 and 6.4 relative units.", ["daily_range"]),
             ("Weekends peak at about 6 relative units a day.", ["peak_weekday"]),
         ],
-        caveats=[RELATIVE_UNITS_CAVEAT],
+        caveats=[RELATIVE_UNITS_CAVEAT, SHORT_HISTORY_CAVEAT],
         confidence=Confidence.HIGH,
     ),
     _summary(
         _FRESHMART_4,
-        7,
-        headline="Discount lifted sales 44%; order less as demand returns to normal.",
+        window_days=7,
+        headline="Discount lifted sales 44%; the forecast keeps the lift, so hold.",
         drivers=[
             (
                 "A 20% discount ran all 7 days, lifting sales to 57.4 relative units.",
                 ["promo_days", "window_units"],
             ),
             (
-                "At full price the week before, it sold 40.0 relative units.",
-                ["prior_window_units"],
+                "The forecast of 53.05 relative units includes the discount days.",
+                ["forecast_total", "promo_days"],
             ),
         ],
-        caveats=[
-            RELATIVE_UNITS_CAVEAT,
-            "Assumes the discount ends; planned promotions are unknown.",
-        ],
+        caveats=[RELATIVE_UNITS_CAVEAT, DISCOUNT_CAVEAT],
         confidence=Confidence.LOW,
     ),
     _summary(
         _FRESHMART_4,
-        14,
-        headline="A discount week inflated recent sales; plan for normal demand.",
+        window_days=14,
+        headline="A discount week lifted sales 44%; the order assumes the lift continues.",
         drivers=[
             ("Sales rose 44% in the discount week.", ["promo_lift"]),
             ("The full-price week before sold 40.0 relative units.", ["prior_window_units"]),
         ],
-        caveats=[
-            RELATIVE_UNITS_CAVEAT,
-            "Assumes the discount ends; planned promotions are unknown.",
-        ],
+        caveats=[RELATIVE_UNITS_CAVEAT, DISCOUNT_CAVEAT],
         confidence=Confidence.LOW,
     ),
     _summary(
         _FRESHMART_4,
-        28,
-        headline="Steady sales, then a discount spike; order below last week.",
+        window_days=28,
+        headline="A full-price week, then a discount spike; hold at 57.26 relative units.",
         drivers=[
-            ("Full-price weeks sold about 40 relative units.", ["prior_window_units"]),
+            ("The full-price week sold 40.0 relative units.", ["prior_window_units"]),
             ("The 20% discount week sold 57.4 relative units.", ["promo_lift", "window_units"]),
         ],
-        caveats=[
-            RELATIVE_UNITS_CAVEAT,
-            "Assumes the discount ends; planned promotions are unknown.",
-        ],
+        caveats=[RELATIVE_UNITS_CAVEAT, DISCOUNT_CAVEAT, SHORT_HISTORY_CAVEAT],
         confidence=Confidence.LOW,
     ),
     _summary(
         _BIGBOX_090,
-        7,
-        headline="Steady top seller; hold the order near last week's 770 units.",
+        window_days=7,
+        headline="Steady top seller; hold the order near last week's 766 units.",
         drivers=[
-            ("Sold 770 units, about 2% below the week before.", ["window_units"]),
-            ("Saturday is the busiest day, at about 140 units.", ["peak_weekday"]),
+            ("Sold 766 units, about 2% below the week before.", ["window_units"]),
+            ("Saturday is the busiest day, at about 135 units.", ["peak_weekday"]),
         ],
         caveats=[],
         confidence=Confidence.HIGH,
     ),
     _summary(
         _BIGBOX_090,
-        14,
+        window_days=14,
         headline="Two steady weeks; no change to the order.",
         drivers=[
-            ("Weekly sales held between 770 and 782 units.", ["window_units"]),
+            ("Weekly sales held between 766 and 779 units.", ["window_units"]),
             ("No unexplained zero-sales days.", ["unexplained_zero_days"]),
         ],
         caveats=[],
@@ -586,18 +585,18 @@ SUMMARIES = (
     ),
     _summary(
         _BIGBOX_090,
-        28,
-        headline="Stable demand all month; order 842 units including the safety buffer.",
+        window_days=28,
+        headline="Steady demand over 14 days; order 833.88 units including the safety buffer.",
         drivers=[
-            ("Forecast of 764 units for the next 7 days.", ["forecast_total"]),
-            ("A 78 unit safety buffer covers day-to-day swings.", ["safety_buffer"]),
+            ("Forecast of 769.25 units for the next 7 days.", ["forecast_total"]),
+            ("A 64.63 unit safety buffer covers day-to-day swings.", ["safety_buffer"]),
         ],
-        caveats=[],
+        caveats=[SHORT_HISTORY_CAVEAT],
         confidence=Confidence.HIGH,
     ),
     _summary(
         _BIGBOX_586,
-        7,
+        window_days=7,
         headline="An unexplained zero-sales day hid demand; order more.",
         drivers=[
             (
@@ -606,65 +605,68 @@ SUMMARIES = (
             ),
             ("Other days matched the week before, about 66 units a day.", ["window_units"]),
         ],
-        caveats=["The zero-sales day is probably an empty shelf; the data can't confirm it."],
+        caveats=[ZERO_SALES_CAVEAT],
         confidence=Confidence.MEDIUM,
     ),
     _summary(
         _BIGBOX_586,
-        14,
+        window_days=14,
         headline="Demand held steady apart from one unexplained zero-sales day.",
         drivers=[
             ("The forecast skips the zero-sales day on 17 May.", ["unexplained_zero_days"]),
-            ("Weekends sell about 30% more than weekdays.", ["peak_weekday"]),
+            ("Weekends sell about 25% more than weekdays.", ["peak_weekday"]),
         ],
-        caveats=["The zero-sales day is probably an empty shelf; the data can't confirm it."],
+        caveats=[ZERO_SALES_CAVEAT],
         confidence=Confidence.MEDIUM,
     ),
     _summary(
         _BIGBOX_586,
-        28,
+        window_days=28,
         headline="Steady demand; the forecast skips one unexplained zero-sales day.",
         drivers=[
-            ("Forecast of 459 units for the next 7 days.", ["forecast_total"]),
+            ("Forecast of 457.89 units for the next 7 days.", ["forecast_total"]),
             ("Last week's 398 units understate demand.", ["window_units", "unexplained_zero_days"]),
         ],
-        caveats=["The zero-sales day is probably an empty shelf; the data can't confirm it."],
+        caveats=[ZERO_SALES_CAVEAT, SHORT_HISTORY_CAVEAT],
         confidence=Confidence.MEDIUM,
     ),
     _summary(
         _BIGBOX_252,
-        7,
-        headline="A price cut lifted sales 36%; order nearer full-price demand.",
+        window_days=7,
+        headline="A weekend price cut lifted sales; order nearer full-price demand.",
         drivers=[
             (
-                "Price fell from 1.58 to 1.28 on 14 May, and sales rose 36%.",
-                ["price_change", "window_change_pct"],
+                "Price fell from 1.58 to 1.28 on 21 May, and weekend sales rose 61%.",
+                ["price_change", "promo_lift"],
             ),
             ("The forecast uses full-price days only.", ["promo_days"]),
         ],
-        caveats=["The cut is 9 days old: it may be a promotion or a permanent markdown."],
+        caveats=[PRICE_CUT_CAVEAT],
         confidence=Confidence.LOW,
     ),
     _summary(
         _BIGBOX_252,
-        14,
+        window_days=14,
         headline="Sales jumped after a price cut; the forecast assumes full price.",
         drivers=[
-            ("Sold 425 units last week at the lower price.", ["window_units"]),
-            ("Full-price days averaged about 42 units.", ["promo_days"]),
+            (
+                "Sold 380 units last week, 164 of them in 2 days at the lower price.",
+                ["window_units", "promo_days"],
+            ),
+            ("Full-price days averaged about 44 units.", ["promo_days"]),
         ],
-        caveats=["The cut is 9 days old: it may be a promotion or a permanent markdown."],
+        caveats=[PRICE_CUT_CAVEAT],
         confidence=Confidence.LOW,
     ),
     _summary(
         _BIGBOX_252,
-        28,
-        headline="A recent price cut lifted sales above the monthly norm.",
+        window_days=28,
+        headline="A weekend price cut lifted sales above the 14-day norm.",
         drivers=[
-            ("Price fell from 1.58 to 1.28 on 14 May.", ["price_change"]),
-            ("Forecast of 322 units, based on full-price days.", ["forecast_total"]),
+            ("Price fell from 1.58 to 1.28 on 21 May.", ["price_change"]),
+            ("Forecast of 312.32 units, based on full-price days.", ["forecast_total"]),
         ],
-        caveats=["The cut is 9 days old: it may be a promotion or a permanent markdown."],
+        caveats=[PRICE_CUT_CAVEAT, SHORT_HISTORY_CAVEAT],
         confidence=Confidence.LOW,
     ),
 )
