@@ -21,5 +21,7 @@ Prototyping an LLM recommendation system based on grocery store inventory
 ## Development
 
 ```sh
-pip install -e .
+pip install -e . --group dev
 ```
+
+`--group dev` adds the dev tools (ruff) and needs pip 25.1 or later.
