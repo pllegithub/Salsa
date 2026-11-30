@@ -3,8 +3,8 @@ name: python-standards
 description:
   Python coding standards for this repo. Use when writing, reviewing, or refactoring any Python
   here: exception handling, module-level code and imports, pathlib and file I/O, function
-  signatures, or a final review before committing. General Python only; for Dagster APIs and
-  patterns use the dagster-expert skill.
+  signatures, or a final review before committing. General Python only; for all Dagster work use
+  the dagster-expert skill.
 ---
 
 # Python Standards
