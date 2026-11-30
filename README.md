@@ -14,6 +14,7 @@ Prototyping an LLM recommendation system based on grocery store inventory
 | [`evals/`](evals/) | Evaluations of the LLM summaries |
 | [`web/`](web/) | Static web page |
 | [`infra/`](infra/) | Deployment: SAM template and IAM |
+| [`.github/workflows/`](.github/workflows/) | GitHub Actions: build, deploy and smoke test |
 | [`docs/`](docs/) | Data contract ([schema.md](docs/schema.md)), architecture, customer notes and decisions |
 
 `data/` (datasets) and `local/` (working notes) are kept out of git.

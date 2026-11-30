@@ -5,6 +5,10 @@ description = "Grocery demand forecasts, order recommendations and LLM summaries
 requires-python = ">=3.11"
 dependencies = []
 
+[project.optional-dependencies]
+# The read API. The Lambda installs src/requirements.txt; uvicorn serves the app locally.
+api = ["fastapi==0.162.7", "mangum==0.22.0", "psycopg[binary]==3.3.9", "uvicorn==0.54.0"]
+
 [dependency-groups]
 dev = ["ruff==0.17.6"]
 

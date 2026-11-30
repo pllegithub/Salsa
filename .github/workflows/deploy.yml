@@ -1,0 +1,161 @@
+# Builds and deploys the salsa stack, publishes web/ and smoke-tests the site through CloudFront.
+# The GitHub variables and secrets it reads are listed in infra/README.md, "Deploy".
+
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never cancel a deploy halfway; a second push waits for the first.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: '3.11'
+  SAM_CLI_VERSION: '1.151.0'
+  SAM_CLI_TELEMETRY: '0'
+  STACK_NAME: salsa
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Installs packages, so it holds no AWS token.
+  build:
+    name: Lint and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - uses: aws-actions/setup-sam@89ddb14d60e682855e3fea4be85b3c56485de310 # v3
+        with:
+          use-installer: true
+          version: ${{ env.SAM_CLI_VERSION }}
+
+      - name: Lint the template and build the API
+        working-directory: infra
+        run: |
+          sam validate --lint
+          sam build
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: sam-build
+          path: infra/.aws-sam/build
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    name: Deploy, publish and smoke-test
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+      VPC_ID: ${{ secrets.VPC_ID }}
+      SUBNET_IDS: ${{ secrets.SUBNET_IDS }}
+      RDS_SECURITY_GROUP_ID: ${{ secrets.RDS_SECURITY_GROUP_ID }}
+      DB_HOST: ${{ secrets.DB_HOST }}
+      DB_READER_PASSWORD_SECRET_ARN: ${{ secrets.DB_READER_PASSWORD_SECRET_ARN }}
+    steps:
+      - name: Check the GitHub variables and secrets
+        run: |
+          missing=0
+          for name in AWS_REGION AWS_DEPLOY_ROLE_ARN VPC_ID SUBNET_IDS RDS_SECURITY_GROUP_ID \
+                      DB_HOST DB_READER_PASSWORD_SECRET_ARN; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is not set (infra/README.md, 'Deploy')"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: sam-build
+          path: infra/.aws-sam/build
+
+      - name: Assume the deploy role
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ env.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - uses: aws-actions/setup-sam@89ddb14d60e682855e3fea4be85b3c56485de310 # v3
+        with:
+          use-installer: true
+          version: ${{ env.SAM_CLI_VERSION }}
+
+      - name: Deploy the stack
+        working-directory: infra
+        run: |
+          sam deploy --no-progressbar \
+            --parameter-overrides \
+              "VpcId=$VPC_ID" \
+              "SubnetIds=$SUBNET_IDS" \
+              "RdsSecurityGroupId=$RDS_SECURITY_GROUP_ID" \
+              "DbHost=$DB_HOST" \
+              "DbReaderPasswordSecretArn=$DB_READER_PASSWORD_SECRET_ARN"
+
+      - name: Read the stack outputs
+        run: |
+          output() {
+            aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
+              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
+          }
+          for key in SiteBucketName DistributionId DistributionDomainName; do
+            value=$(output "$key")
+            if [ -z "$value" ] || [ "$value" = "None" ]; then
+              echo "::error::stack output $key is empty"
+              exit 1
+            fi
+            echo "$key=$value" >> "$GITHUB_ENV"
+          done
+
+      - name: Publish the page
+        run: |
+          aws s3 sync web/ "s3://$SiteBucketName" --delete --exclude README.md
+          invalidation_id=$(aws cloudfront create-invalidation \
+            --distribution-id "$DistributionId" --paths '/*' \
+            --query 'Invalidation.Id' --output text)
+          aws cloudfront wait invalidation-completed \
+            --distribution-id "$DistributionId" --id "$invalidation_id"
+
+      - name: Smoke-test the site
+        run: |
+          site="https://$DistributionDomainName"
+          echo "Site: $site"
+
+          curl --silent --show-error --fail --max-time 30 --retry 5 --retry-delay 10 \
+            --retry-all-errors "$site/" | grep -q '<title>Salsa</title>' \
+            || { echo "::error::$site/ did not serve the page"; exit 1; }
+
+          status=$(curl --silent --show-error --output health.json --write-out '%{http_code}' \
+            --max-time 30 --retry 5 --retry-delay 10 --retry-all-errors "$site/api/health")
+          cat health.json; echo
+          if [ "$status" != 200 ]; then
+            echo "::error::/api/health answered $status"
+            exit 1
+          fi
+          jq -e '.database == "salsa" and (.user | type == "string")
+                 and (.server_time | type == "string")' health.json > /dev/null \
+            || { echo "::error::/api/health did not return the expected fields"; exit 1; }

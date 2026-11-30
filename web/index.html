@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Salsa</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    body { max-width: 40rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
+    dt { font-weight: 600; }
+    dd { margin: 0; font-family: ui-monospace, monospace; }
+    .error { color: #c62828; }
+  </style>
+</head>
+<body>
+  <h1>Salsa</h1>
+  <p id="status">Checking the API…</p>
+  <dl id="health" hidden>
+    <dt>Database</dt><dd id="database"></dd>
+    <dt>Role</dt><dd id="user"></dd>
+    <dt>Server time</dt><dd id="server-time"></dd>
+  </dl>
+  <script>
+    const status = document.getElementById("status");
+
+    async function showHealth() {
+      const response = await fetch("/api/health", { cache: "no-store" });
+      if (!response.ok) {
+        throw new Error(`/api/health answered ${response.status}`);
+      }
+      const row = await response.json();
+      document.getElementById("database").textContent = row.database;
+      document.getElementById("user").textContent = row.user;
+      document.getElementById("server-time").textContent = row.server_time;
+      document.getElementById("health").hidden = false;
+      status.textContent = "The API reached the database.";
+    }
+
+    showHealth().catch((error) => {
+      status.textContent = `The API check failed: ${error.message}`;
+      status.className = "error";
+    });
+  </script>
+</body>
+</html>

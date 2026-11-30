@@ -4,6 +4,20 @@ Significant project decisions, newest first. Each entry says what was decided, w
 considered instead. Customer-specific findings behind these decisions are in
 [docs/customers/](customers/); the resulting model is in [schema.md](schema.md).
 
+## 2026-11-29 · CloudFront calls the API through a Lambda function URL, with Mangum
+
+- **Decision:** the API Lambda has a function URL with IAM auth, which CloudFront signs through an
+  origin access control. FastAPI runs on Lambda through Mangum, packaged as a zip by `sam build`.
+- **Why:**
+  - A function URL costs nothing beyond the invocations, and with IAM auth only this distribution
+    can call it, so the API has no public endpoint of its own.
+  - Mangum is a plain dependency in the zip; the Lambda Web Adapter needs a region-specific layer
+    and a server process inside the function.
+- **Considered:**
+  - API Gateway HTTP API: per-request charges and a second public endpoint that bypasses
+    CloudFront. Still the plan for the MCP server, which needs a token check and rate limits.
+  - Lambda Web Adapter with uvicorn: the same app locally and on Lambda, at the cost above.
+
 ## 2026-11-28 · Secrets are injected at deploy time; no NAT gateway
 
 - **Decision:** the API and MCP Lambdas get database credentials and the MCP token through
