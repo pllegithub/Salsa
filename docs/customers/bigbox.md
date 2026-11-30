@@ -1,7 +1,7 @@
 # Big Box: customer notes
 
 How Big Box's data arrives, what profiling found, and how staging cleans it into the
-[canonical model](../../schema/README.md).
+[canonical model](../schema.md).
 
 - **Source:** [M5 Forecasting](https://www.kaggle.com/competitions/m5-forecasting-accuracy),
   Walmart sales data from a 2020 Kaggle competition. Licensed for non-commercial, academic use

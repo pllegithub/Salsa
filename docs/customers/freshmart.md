@@ -1,7 +1,7 @@
 # Fresh Mart: customer notes
 
 How Fresh Mart's data arrives, what profiling found, and how staging cleans it into the
-[canonical model](../../schema/README.md).
+[canonical model](../schema.md).
 
 - **Source:** [FreshRetailNet-50K](https://huggingface.co/datasets/Dingdong-Inc/FreshRetailNet-50K)
   by Dingdong, an online fresh-grocery company in China. Licensed CC BY 4.0: credit it wherever the
