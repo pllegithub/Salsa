@@ -34,7 +34,7 @@ summaries, and a read-only API and MCP server serve them. Start with
 
 ## Python
 
-- Follow the `python-standards` skill for all Python; use `dagster-expert` for Dagster APIs.
+- Follow the `python-standards` skill for all Python; use `dagster-expert` for all Dagster work.
 - The virtualenv is `.venv/` (Python 3.11). On Windows, run tools as `.venv/Scripts/python -m ...`.
 - After every edit to a `.py` file, a hook runs `ruff format` and `ruff check --fix`. Fix what it
   reports before moving on.
