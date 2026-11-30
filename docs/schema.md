@@ -24,6 +24,11 @@ raw files → staging (one per customer) → canonical (dims + fact) → marts �
 
 Diagrams of the data flow and service architecture are in [docs/architecture.md](architecture.md).
 
+The Postgres DDL for every table below is
+[`src/salsa/models/schema.sql`](../src/salsa/models/schema.sql), and the matching Pydantic models
+are in [`src/salsa/models/`](../src/salsa/models/). A test checks that the two have the same
+columns.
+
 ## Conventions
 
 - **Keys:** every table's key starts with `customer_id`. Store and product ids are `text`, because
@@ -147,7 +152,11 @@ included.
 
 Written by the pipeline with the write role; read through `service/` with the read-only role.
 Every table also carries `customer_id`, `store_id` and `product_id` (or `customer_id` alone where
-noted) as the leading key columns.
+noted) as the leading key columns: `text`, not null, part of the primary key, and referencing
+`curated_series` (or `dim_customer`).
+
+Postgres also holds the canonical tables above, with `fact_sales_daily` limited to the curated
+series: the page's chart reads it.
 
 ### `forecast_daily`
 
@@ -187,7 +196,7 @@ Not keyed by window: the window changes what the page shows, not the order.
 | `horizon_days` | smallint | no | Days the order covers (7) |
 | `forecast_total` | numeric(12,2) | no | Sum of `forecast_daily` over the horizon |
 | `safety_buffer` | numeric(12,2) | no | `service_level_z × std dev of daily units × √horizon_days` |
-| `order_qty` | numeric(12,2) | no | `forecast_total + safety_buffer` |
+| `order_qty` | numeric(12,2) | no | `forecast_total + safety_buffer`, summed after both are rounded to 2 decimals |
 | `last_7d_units` | numeric(12,2) | no | Units sold in the 7 days up to `as_of_date` |
 | `action` | text | no | `increase` if `order_qty` is more than 10% above `last_7d_units`, `decrease` if more than 10% below, otherwise `hold`. The ±10% is a default pending investigation |
 
@@ -217,6 +226,17 @@ The only input the LLM sees. Built deterministically from the tables above.
 | `is_fallback` | boolean | no | True when the LLM output failed a check and a template was stored instead |
 | `created_at` | timestamptz | no | |
 
+The `summary` JSON object:
+
+| Field | Type | Description |
+|---|---|---|
+| `headline` | string | 15 words or fewer |
+| `drivers` | array of 2–3 objects | Each has `text` (string) and `fact_refs` (at least one key into the fact sheet's `facts`) |
+| `action` | string | `increase`, `hold` or `decrease`, as in `order_recommendation` |
+| `quantity` | number | `order_qty` from `order_recommendation`, in `unit_label` |
+| `caveats` | array of strings | Data-quality and context warnings; may be empty |
+| `confidence` | string | `low`, `medium` or `high` |
+
 ### `backtest_metrics`
 
 Keyed by `customer_id` only, not store or product.
@@ -228,8 +248,8 @@ Keyed by `customer_id` only, not store or product.
 | `as_of_date` | date | no | **PK.** Last day of history used |
 | `scope` | text | no | **PK.** `all_days` or `uncensored_days`: actual days the forecast wouldn't treat as censored, so neither `stockout_hours >= 8` nor `is_unexplained_zero` true. A null in either column counts as not censored, so each customer is filtered on the column it has |
 | `horizon_days` | smallint | no | Days forecast and scored |
-| `wape` | numeric(6,4) | no | Total absolute error ÷ total actual units |
-| `bias` | numeric(6,4) | no | Total (forecast − actual) ÷ total actual. Negative = under-forecast |
+| `wape` | numeric(10,4) | no | Total absolute error ÷ total actual units |
+| `bias` | numeric(10,4) | no | Total (forecast − actual) ÷ total actual. Negative = under-forecast |
 | `days_scored` | integer | no | Store-product-days in the score |
 
 ---
@@ -247,8 +267,8 @@ Enforced as Dagster asset checks on every partition:
 | `fact_sales_daily` | `is_unexplained_zero` is null exactly when `has_stockout_data` is true, and true only where `units = 0` |
 | `fact_sales_daily` | At least one row per customer-date partition |
 | `curated_series` | No product with `is_giveaway` = true |
-| `order_recommendation` | `order_qty = forecast_total + safety_buffer`, and `safety_buffer >= 0` |
-| `summary` | Quantity and action match `order_recommendation`; every number appears in the fact sheet |
+| `order_recommendation` | `order_qty = forecast_total + safety_buffer`, and `safety_buffer >= 0`. The pipeline rounds `forecast_total` and `safety_buffer` to 2 decimals first and stores their sum as `order_qty`, so the check holds exactly |
+| `summary` | Quantity equals the stored `order_qty` and action matches `order_recommendation`; every number appears in the fact sheet |
 
 ## Data handling
 

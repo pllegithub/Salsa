@@ -3,10 +3,10 @@ name = "salsa"
 version = "0.1.0"
 description = "Grocery demand forecasts, order recommendations and LLM summaries for two mock customers"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["pydantic==2.14.4"]
 
 [dependency-groups]
-dev = ["ruff==0.17.6"]
+dev = ["pytest==9.2.0", "ruff==0.17.6"]
 
 [build-system]
 requires = ["hatchling"]
