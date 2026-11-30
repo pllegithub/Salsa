@@ -43,6 +43,9 @@ summaries, and a read-only API and MCP server serve them. Start with
 
 - Install the package in editable mode, with dev tools (ruff):
   `.venv/Scripts/python -m pip install -e . --group dev`
+- Add notebook tools (DuckDB, pandas, ipykernel):
+  `.venv/Scripts/python -m pip install -e . --group dev --group notebook`
+- Add the Kaggle client for downloading M5: `.venv/Scripts/python -m pip install -e . --group data`
 - Format and lint everything: `.venv/Scripts/python -m ruff format . && .venv/Scripts/python -m ruff check --fix .`
 
 Add each command here when the part that needs it lands (tests, Dagster, deploy).
